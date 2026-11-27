@@ -334,3 +334,35 @@ bool accountRemove(ListAccount &list,adrAccount target,adrAccount current){
     cout << "Akun berhasil dihapus." << endl;
     return true;   
 }
+
+void accountResetPassword(adrAccount target,string newPassword){
+    string pw,conf;
+    cout << "=== RESET PASSWORD ===" << endl;
+    cout << "Silahkan masukan password baru untuk " << target->info.username << ": ",cin >> pw;
+    cout << "Konfirmasi password : ",cin >> conf;
+    if(!accountIsPasswordValid(pw,conf)){
+        cout << "[ALERT!]Anda tidak dapat mengubah password anda,karena anda memasukan password ynag salah" << endl;
+        return;
+    }
+    target->info.password = pw;
+    cout << "[SYSTEM] Password " << target->info.username << "berhasil diganti " << endl;
+}
+
+bool accountChangePassword(adrAccount account,string oldPassword,string newPassword,string confirmation){
+    if(account == nullptr){
+        return false;
+    }
+
+    if(account->info.password != oldPassword){
+        cout << "Password lama salah." << endl;
+        return false;
+    }
+
+    if(!accountIsPasswordValid(newPassword,confirmation)){
+        return false;
+    }
+    account->info.password = newPassword;
+    cout << "Password berhasil diganti" << endl;
+    return true;
+}
+
