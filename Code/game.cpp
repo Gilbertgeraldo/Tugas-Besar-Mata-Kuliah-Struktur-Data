@@ -1,406 +1,382 @@
+#include <iostream>
 #include "../header/valorant.h"
 
-// 1. Basic string, RNG, and input helpers (pure iostream)
-static int rngSeed = 202611;
+// ================= BASIC STRING, RNG, & INPUT HELPERS =================
 
-int angkaAcak(int minVal, int maxVal) {
-    rngSeed = rngSeed * 1103515245 + 12345;
-    if (rngSeed < 0) {
-        rngSeed = -rngSeed;
-    }
-    int range = maxVal - minVal + 1;
-    if (range <= 1) return minVal;
-    return minVal + (rngSeed % range);
+static unsigned int seed = 202611;
+
+// generate random int di range [lo, hi] buat duel roll & bot pick
+int randInt(int lo, int hi) {
+    seed = seed * 1103515245u + 12345u;
+    int span = hi - lo + 1;
+    if (span <= 1) return lo;
+    return lo + (int)((seed >> 1) % (unsigned int)span);
 }
 
-int panjangString(string s) {
-    int i = 0;
-    while (s[i] != '\0') {
-        i = i + 1;
-    }
-    return i;
+// hitung string length secara manual
+int lenStr(string s) {
+    int n = 0;
+    while (s[n] != '\0') n++;
+    return n;
 }
 
-char keHurufKecilChar(char c) {
-    if (c >= 'A' && c <= 'Z') {
-        return c - 'A' + 'a';
-    }
+// convert uppercase char ke lowercasev
+char lowChar(char c) {
+    if (c >= 'A' && c <= 'Z') return c - 'A' + 'a';
     return c;
 }
 
-bool samaTanpaKapital(string a, string b) {
+// compare 2 string secara case-insensitive
+bool noCap(string a, string b) {
     int i = 0;
     while (a[i] != '\0' && b[i] != '\0') {
-        if (keHurufKecilChar(a[i]) != keHurufKecilChar(b[i])) {
-            return false;
-        }
-        i = i + 1;
+        if (lowChar(a[i]) != lowChar(b[i])) return false;
+        i++;
     }
     return a[i] == '\0' && b[i] == '\0';
 }
 
-bool lebihKecilAbjad(string a, string b) {
+// cek urutan alfabet a < b (case-insensitive)
+bool strLess(string a, string b) {
     int i = 0;
     while (a[i] != '\0' && b[i] != '\0') {
-        char ca = keHurufKecilChar(a[i]);
-        char cb = keHurufKecilChar(b[i]);
-        if (ca != cb) {
-            return ca < cb;
-        }
-        i = i + 1;
+        char ca = lowChar(a[i]);
+        char cb = lowChar(b[i]);
+        if (ca != cb) return ca < cb;
+        i++;
     }
     return a[i] == '\0' && b[i] != '\0';
 }
 
-bool hanyaAlfanumerik(string s) {
+// cek apakah string alphanumeric only (tanpa space/symbol)
+bool onlyAlnum(string s) {
     if (s[0] == '\0') return false;
-    int i = 0;
-    while (s[i] != '\0') {
+    for (int i = 0; s[i] != '\0'; i++) {
         char c = s[i];
-        bool isAlpha = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
-        bool isDigit = (c >= '0' && c <= '9');
-        if (!isAlpha && !isDigit) {
-            return false;
-        }
-        i = i + 1;
+        bool alpha = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+        bool digit = (c >= '0' && c <= '9');
+        if (!alpha && !digit) return false;
     }
     return true;
 }
 
-string pangkasSpasiManual(string s) {
-    int n = panjangString(s);
-    int start = 0;
-    while (start < n && (s[start] == ' ' || s[start] == '\t' || s[start] == '\r')) {
-        start = start + 1;
-    }
-    if (start >= n) return "";
-    int end = n - 1;
-    while (end > start && (s[end] == ' ' || s[end] == '\t' || s[end] == '\r')) {
-        end = end - 1;
-    }
-    string res = "";
-    int i = start;
-    while (i <= end) {
-        res = res + s[i];
-        i = i + 1;
-    }
-    return res;
+// trim leading & trailing whitespace dari input string
+string trimStr(string s) {
+    int n = lenStr(s);
+    int l = 0;
+    while (l < n && (s[l] == ' ' || s[l] == '\t' || s[l] == '\r')) l++;
+    if (l >= n) return "";
+    int r = n - 1;
+    while (r > l && (s[r] == ' ' || s[r] == '\t' || s[r] == '\r')) r--;
+    string out = "";
+    for (int i = l; i <= r; i++) out += s[i];
+    return out;
 }
 
-int bacaInt(string prompt, int minVal, int maxVal) {
+// baca validated integer input di range [lo, hi]
+int getInt(string msg, int lo, int hi) {
     while (true) {
-        cout << prompt;
-        string line;
-        if (!getline(cin, line)) {
-            return minVal;
-        }
-        line = pangkasSpasiManual(line);
-        int n = panjangString(line);
+        cout << msg;
+        string raw;
+        if (!getline(cin, raw)) return lo;
+        raw = trimStr(raw);
+        int n = lenStr(raw);
         if (n == 0) {
             cout << "[!] Input tidak boleh kosong." << endl;
             continue;
         }
 
-        bool isNeg = false;
-        int start = 0;
-        if (line[0] == '-') {
-            isNeg = true;
-            start = 1;
+        bool neg = false;
+        int i = 0;
+        if (raw[0] == '-') {
+            neg = true;
+            i = 1;
         }
-        if (start >= n) {
+        if (i >= n) {
             cout << "[!] Masukkan angka yang valid." << endl;
             continue;
         }
 
         bool ok = true;
         int val = 0;
-        int i = start;
-        while (i < n) {
-            if (line[i] < '0' || line[i] > '9') {
+        for (; i < n; i++) {
+            if (raw[i] < '0' || raw[i] > '9') {
                 ok = false;
                 break;
             }
-            val = val * 10 + (line[i] - '0');
-            i = i + 1;
+            val = val * 10 + (raw[i] - '0');
         }
-        if (isNeg) {
-            val = -val;
-        }
+        if (neg) val = -val;
 
-        if (!ok || val < minVal || val > maxVal) {
-            cout << "[!] Pilihan harus berupa angka dari " << minVal << " sampai " << maxVal << "." << endl;
+        if (!ok || val < lo || val > hi) {
+            cout << "[!] Pilihan harus berupa angka dari " << lo << " sampai " << hi << "." << endl;
             continue;
         }
-        rngSeed = rngSeed + val + n;
+        seed += (unsigned int)(val + n);
         return val;
     }
 }
 
-string bacaBaris(string prompt) {
+// baca single line non-empty string dari console
+string getInput(string msg) {
     while (true) {
-        cout << prompt;
-        string line;
-        if (!getline(cin, line)) {
-            return "";
-        }
-        line = pangkasSpasiManual(line);
-        if (panjangString(line) > 0) {
-            rngSeed = rngSeed + line[0];
-            return line;
+        cout << msg;
+        string raw;
+        if (!getline(cin, raw)) return "";
+        raw = trimStr(raw);
+        if (lenStr(raw) > 0) {
+            seed += (unsigned char)raw[0];
+            return raw;
         }
         cout << "[!] Input tidak boleh kosong." << endl;
     }
 }
 
-bool konfirmasi(string prompt) {
+// prompt konfirmasi yes/no (y/n) ke user
+bool askYesNo(string msg) {
     while (true) {
-        string ans = bacaBaris(prompt + " (y/n): ");
+        string ans = getInput(msg + " (y/n): ");
         if (ans == "") return false;
-        if (samaTanpaKapital(ans, "y") || samaTanpaKapital(ans, "ya")) return true;
-        if (samaTanpaKapital(ans, "n") || samaTanpaKapital(ans, "tidak")) return false;
+        if (noCap(ans, "y") || noCap(ans, "ya")) return true;
+        if (noCap(ans, "n") || noCap(ans, "tidak")) return false;
         cout << "[!] Ketik 'y' atau 'n'." << endl;
     }
 }
 
-string namaRoleAgent(int role) {
-    if (role == DUELIST) return "Duelist";
-    if (role == CONTROLLER) return "Controller";
-    if (role == INITIATOR) return "Initiator";
+// convert agent role code ke display string
+string roleName(int r) {
+    if (r == DUELIST) return "Duelist";
+    if (r == CONTROLLER) return "Controller";
+    if (r == INITIATOR) return "Initiator";
     return "Sentinel";
 }
 
-string namaTipeLokasi(int type) {
-    if (type == SPAWN_ATK) return "Spawn Attacker";
-    if (type == SPAWN_DEF) return "Spawn Defender";
-    if (type == SITE) return "Site";
+// convert location type code ke display string
+string locType(int t) {
+    if (t == SPAWN_ATK) return "Spawn Attacker";
+    if (t == SPAWN_DEF) return "Spawn Defender";
+    if (t == SITE) return "Site";
     return "Umum";
 }
 
-// 2. Initial seed data & cleanup
-void tambahLokAwal(Graph &G, adrArea area, string name, int type) {
-    adrVertex v = allocateVertex(name, type);
-    insertLastVertex(G, v);
-    tambahLokasiKeArea(area, v);
+// ================= SEED DATA & CLEANUP =================
+
+// helper buat insert seed vertex ke graph sekaligus bind ke MLL area
+void addSeedLoc(Graph &g, adrArea a, string name, int type) {
+    adrVertex v = allocVertex(name, type);
+    insertLastVertex(g, v);
+    addLocToArea(a, v);
 }
 
-void muatDataAwal(ListAkun &LA, ListAgent &LP, ListArea &LAr, Graph &G) {
-    createListAkun(LA);
-    createListAgent(LP);
-    createListArea(LAr);
-    createGraph(G);
+// load initial data: 12 agents, 5 areas, 13 Ascent locations, 32 edges, & default accounts
+void initData(ListAkun &accs, ListAgent &pool, ListArea &areas, Graph &g) {
+    createAccList(accs);
+    createAgentList(pool);
+    createAreaList(areas);
+    createGraph(g);
 
-    // 1. Default Agent Pool (12 Agents - DLL)
-    insertLastAgent(LP, allocateAgent("Jett", DUELIST));
-    insertLastAgent(LP, allocateAgent("Reyna", DUELIST));
-    insertLastAgent(LP, allocateAgent("Phoenix", DUELIST));
-    insertLastAgent(LP, allocateAgent("Omen", CONTROLLER));
-    insertLastAgent(LP, allocateAgent("Brimstone", CONTROLLER));
-    insertLastAgent(LP, allocateAgent("Viper", CONTROLLER));
-    insertLastAgent(LP, allocateAgent("Sova", INITIATOR));
-    insertLastAgent(LP, allocateAgent("Skye", INITIATOR));
-    insertLastAgent(LP, allocateAgent("Breach", INITIATOR));
-    insertLastAgent(LP, allocateAgent("Sage", SENTINEL));
-    insertLastAgent(LP, allocateAgent("Cypher", SENTINEL));
-    insertLastAgent(LP, allocateAgent("Killjoy", SENTINEL));
+    insertLastAgent(pool, allocAgent("Jett", DUELIST));
+    insertLastAgent(pool, allocAgent("Reyna", DUELIST));
+    insertLastAgent(pool, allocAgent("Phoenix", DUELIST));
+    insertLastAgent(pool, allocAgent("Omen", CONTROLLER));
+    insertLastAgent(pool, allocAgent("Brimstone", CONTROLLER));
+    insertLastAgent(pool, allocAgent("Viper", CONTROLLER));
+    insertLastAgent(pool, allocAgent("Sova", INITIATOR));
+    insertLastAgent(pool, allocAgent("Skye", INITIATOR));
+    insertLastAgent(pool, allocAgent("Breach", INITIATOR));
+    insertLastAgent(pool, allocAgent("Sage", SENTINEL));
+    insertLastAgent(pool, allocAgent("Cypher", SENTINEL));
+    insertLastAgent(pool, allocAgent("Killjoy", SENTINEL));
 
-    // 2. Areas (5 MLL parents) & Ascent Map Locations (13 Graph vertices)
-    adrArea atkArea   = allocateArea("Attacker Side"); insertLastArea(LAr, atkArea);
-    adrArea midArea   = allocateArea("Mid");           insertLastArea(LAr, midArea);
-    adrArea siteAArea = allocateArea("Site A");        insertLastArea(LAr, siteAArea);
-    adrArea siteBArea = allocateArea("Site B");        insertLastArea(LAr, siteBArea);
-    adrArea defArea   = allocateArea("Defender Side"); insertLastArea(LAr, defArea);
+    adrArea zAtk = allocArea("Attacker Side"); insertLastArea(areas, zAtk);
+    adrArea zMid = allocArea("Mid");           insertLastArea(areas, zMid);
+    adrArea zA   = allocArea("Site A");        insertLastArea(areas, zA);
+    adrArea zB   = allocArea("Site B");        insertLastArea(areas, zB);
+    adrArea zDef = allocArea("Defender Side"); insertLastArea(areas, zDef);
 
-    tambahLokAwal(G, atkArea,   "Attacker Spawn", SPAWN_ATK);
-    tambahLokAwal(G, atkArea,   "A Lobby",        NORMAL);
-    tambahLokAwal(G, atkArea,   "B Lobby",        NORMAL);
+    addSeedLoc(g, zAtk, "Attacker Spawn", SPAWN_ATK);
+    addSeedLoc(g, zAtk, "A Lobby",        NORMAL);
+    addSeedLoc(g, zAtk, "B Lobby",        NORMAL);
 
-    tambahLokAwal(G, midArea,   "Mid Bottom",     NORMAL);
-    tambahLokAwal(G, midArea,   "Mid Catwalk",    NORMAL);
-    tambahLokAwal(G, midArea,   "Mid Courtyard",  NORMAL);
-    tambahLokAwal(G, midArea,   "Market",         NORMAL);
+    addSeedLoc(g, zMid, "Mid Bottom",     NORMAL);
+    addSeedLoc(g, zMid, "Mid Catwalk",    NORMAL);
+    addSeedLoc(g, zMid, "Mid Courtyard",  NORMAL);
+    addSeedLoc(g, zMid, "Market",         NORMAL);
 
-    tambahLokAwal(G, siteAArea, "A Main",         NORMAL);
-    tambahLokAwal(G, siteAArea, "A Site",         SITE);
-    tambahLokAwal(G, siteAArea, "A Heaven",       NORMAL);
+    addSeedLoc(g, zA,   "A Main",         NORMAL);
+    addSeedLoc(g, zA,   "A Site",         SITE);
+    addSeedLoc(g, zA,   "A Heaven",       NORMAL);
 
-    tambahLokAwal(G, siteBArea, "B Main",         NORMAL);
-    tambahLokAwal(G, siteBArea, "B Site",         SITE);
+    addSeedLoc(g, zB,   "B Main",         NORMAL);
+    addSeedLoc(g, zB,   "B Site",         SITE);
 
-    tambahLokAwal(G, defArea,   "Defender Spawn", SPAWN_DEF);
+    addSeedLoc(g, zDef, "Defender Spawn", SPAWN_DEF);
 
-    // 3. Ascent Map Paths (15 two-way + 2 one-way = 32 directed edges)
-    tambahJalur(G, "Attacker Spawn", "A Lobby",        6, true);
-    tambahJalur(G, "Attacker Spawn", "Mid Bottom",     7, true);
-    tambahJalur(G, "Attacker Spawn", "B Lobby",        6, true);
-    tambahJalur(G, "A Lobby",        "A Main",         5, true);
-    tambahJalur(G, "A Main",         "A Site",         4, true);
-    tambahJalur(G, "A Site",         "A Heaven",       4, false); // climb stairs
-    tambahJalur(G, "A Heaven",       "A Site",         1, false); // drop down
-    tambahJalur(G, "A Heaven",       "Defender Spawn", 5, true);
-    tambahJalur(G, "Mid Bottom",     "Mid Courtyard",  5, true);
-    tambahJalur(G, "Mid Bottom",     "Mid Catwalk",    4, true);
-    tambahJalur(G, "Mid Catwalk",    "A Main",         4, true);
-    tambahJalur(G, "Mid Courtyard",  "Market",         4, true);
-    tambahJalur(G, "Market",         "B Site",         3, true);
-    tambahJalur(G, "Market",         "Defender Spawn", 5, true);
-    tambahJalur(G, "B Lobby",        "B Main",         5, true);
-    tambahJalur(G, "B Main",         "B Site",         4, true);
-    tambahJalur(G, "B Site",         "Defender Spawn", 7, true);
+    addPath(g, "Attacker Spawn", "A Lobby",        6, true);
+    addPath(g, "Attacker Spawn", "Mid Bottom",     7, true);
+    addPath(g, "Attacker Spawn", "B Lobby",        6, true);
+    addPath(g, "A Lobby",        "A Main",         5, true);
+    addPath(g, "A Main",         "A Site",         4, true);
+    addPath(g, "A Site",         "A Heaven",       4, false); // climb up
+    addPath(g, "A Heaven",       "A Site",         1, false); // drop down (one-way cepat)
+    addPath(g, "A Heaven",       "Defender Spawn", 5, true);
+    addPath(g, "Mid Bottom",     "Mid Courtyard",  5, true);
+    addPath(g, "Mid Bottom",     "Mid Catwalk",    4, true);
+    addPath(g, "Mid Catwalk",    "A Main",         4, true);
+    addPath(g, "Mid Courtyard",  "Market",         4, true);
+    addPath(g, "Market",         "B Site",         3, true);
+    addPath(g, "Market",         "Defender Spawn", 5, true);
+    addPath(g, "B Lobby",        "B Main",         5, true);
+    addPath(g, "B Main",         "B Site",         4, true);
+    addPath(g, "B Site",         "Defender Spawn", 7, true);
 
-    // 4. Default Accounts (SLL)
-    insertLastAkun(LA, allocateAkun("admin",   "admin123",  ADMIN));
-    adrAkun p1 = allocateAkun("pemain1", "pemain123", PLAYER);
-    insertLastAnggota(p1->team, allocateAnggota(findAgent(LP, "Jett")));
-    insertLastAnggota(p1->team, allocateAnggota(findAgent(LP, "Omen")));
-    insertLastAnggota(p1->team, allocateAnggota(findAgent(LP, "Sage")));
-    insertLastAkun(LA, p1);
-    insertLastAkun(LA, allocateAkun("pemain2", "pemain123", PLAYER));
+    insertLastAcc(accs, allocAcc("admin", "admin123", ADMIN));
+    adrAkun p1 = allocAcc("pemain1", "pemain123", PLAYER);
+    insertLastMember(p1->team, allocMember(findAgent(pool, "Jett")));
+    insertLastMember(p1->team, allocMember(findAgent(pool, "Omen")));
+    insertLastMember(p1->team, allocMember(findAgent(pool, "Sage")));
+    insertLastAcc(accs, p1);
+    insertLastAcc(accs, allocAcc("pemain2", "pemain123", PLAYER));
 }
 
-void hapusSemuaData(ListAkun &LA, ListAgent &LP, ListArea &LAr, Graph &G) {
-    clearAkun(LA);
-    clearAgent(LP);
-    clearArea(LAr);
-    clearGraph(G);
+// clear semua data structure sebelum aplikasi close
+void wipeAll(ListAkun &accs, ListAgent &pool, ListArea &areas, Graph &g) {
+    clearAcc(accs);
+    clearAgent(pool);
+    clearArea(areas);
+    clearGraph(g);
 }
 
-// 3. Round Simulation (Player vs Dijkstra Bot)
-void siapkanTimRonde(ListTim &T, adrVertex spawn) {
-    adrAnggota p = T.first;
-    while (p != nullptr) {
-        p->pos = spawn;
+// ================= ROUND SIMULATION =================
+
+// set posisi semua member ke spawn vertex & reset round state
+void prepTeam(ListTim &T, adrVertex sp) {
+    for (adrAnggota p = T.first; p != nullptr; p = p->next) {
+        p->pos = sp;
         p->alive = true;
         p->hasSpike = false;
         p->roundKills = 0;
-        clearBantu(p->steps);
-        p = p->next;
+        clearHelp(p->steps);
     }
 }
 
-void buatTimBot(ListTim &bot, ListAgent LP, int count) {
-    createListTim(bot);
-    int poolSize = countAgent(LP);
-    if (poolSize == 0) return;
-    int i = 0;
-    while (i < count) {
-        int pick = angkaAcak(1, poolSize);
-        adrAgent ag = findAgentKe(LP, pick);
-        insertLastAnggota(bot, allocateAnggota(ag));
-        i = i + 1;
+// generate temporary DLL bot team berisi n random agents dari pool
+void makeBotTeam(ListTim &bots, ListAgent pool, int n) {
+    createTeam(bots);
+    int total = countAgent(pool);
+    if (total == 0) return;
+    for (int i = 0; i < n; i++) {
+        adrAgent ag = agentAt(pool, randInt(1, total));
+        insertLastMember(bots, allocMember(ag));
     }
 }
 
-adrVertex cariSiteTerdekat(Graph &G, adrVertex pos) {
-    dijkstra(G, pos, nullptr);
+// cari Site dengan travel time terdekat dari posisi pos pake Dijkstra
+adrVertex nearestSite(Graph &g, adrVertex pos) {
+    dijkstra(g, pos, nullptr);
     adrVertex best = nullptr;
-    adrVertex v = G.first;
-    while (v != nullptr) {
+    for (adrVertex v = g.first; v != nullptr; v = v->next) {
         if (v->info.type == SITE && v->dist < INF) {
-            if (best == nullptr || v->dist < best->dist) {
-                best = v;
-            }
+            if (best == nullptr || v->dist < best->dist) best = v;
         }
-        v = v->next;
     }
     return best;
 }
 
-adrVertex langkahPertamaMenuju(Graph &G, adrVertex src, adrVertex dst) {
+// ambil next vertex pertama di shortest path Dijkstra dari src menuju dst
+adrVertex stepToward(Graph &g, adrVertex src, adrVertex dst) {
     if (src == nullptr || dst == nullptr || src == dst) return nullptr;
-    int total = dijkstra(G, src, dst);
-    if (total >= INF) return nullptr;
-    ListBantu path = susunRute(dst);
-    adrVertex nextStep = nullptr;
+    if (dijkstra(g, src, dst) >= INF) return nullptr;
+    ListBantu path = buildPath(dst);
+    adrVertex step = nullptr;
     if (path.first != nullptr && path.first->next != nullptr) {
-        nextStep = path.first->next->loc;
+        step = path.first->next->loc;
     }
-    clearBantu(path);
-    return nextStep;
+    clearHelp(path);
+    return step;
 }
 
-void cekDuelOtomatis(Ronde &R, adrAnggota actor, bool isAtk) {
-    ListTim *enemies = isAtk ? R.def : R.atk;
-    adrAnggota enemy = nullptr;
-    adrAnggota m = enemies->first;
-    while (m != nullptr) {
-        if (m->alive && m->pos == actor->pos) {
-            enemy = m;
+// resolve auto duel (dengan role modifier) kalau ketemu alive enemy di node yang sama
+void runDuel(Ronde &rd, adrAnggota act, bool atk) {
+    ListTim *foes = atk ? rd.def : rd.atk;
+    adrAnggota foe = nullptr;
+    for (adrAnggota m = foes->first; m != nullptr; m = m->next) {
+        if (m->alive && m->pos == act->pos) {
+            foe = m;
             break;
         }
-        m = m->next;
     }
-    if (enemy == nullptr) return;
+    if (foe == nullptr) return;
 
-    int chance = 50;
-    if (actor->agent->info.role == DUELIST) chance = chance + 15;
-    if (enemy->agent->info.role == SENTINEL) chance = chance - 15;
-    if (actor->agent->info.role == INITIATOR || actor->agent->info.role == CONTROLLER) {
-        chance = chance + 5;
-    }
+    int odds = 50;
+    if (act->agent->info.role == DUELIST) odds += 15;
+    if (foe->agent->info.role == SENTINEL) odds -= 15;
+    if (act->agent->info.role == INITIATOR || act->agent->info.role == CONTROLLER) odds += 5;
 
-    cout << "  [DUEL!] " << actor->agent->info.name << " bertemu "
-         << enemy->agent->info.name << " di " << actor->pos->info.name << "! ";
+    cout << "  [DUEL!] " << act->agent->info.name << " bertemu "
+         << foe->agent->info.name << " di " << act->pos->info.name << "! ";
 
-    int roll = angkaAcak(1, 100);
-    adrAnggota winner = (roll <= chance) ? actor : enemy;
-    adrAnggota loser  = (winner == actor) ? enemy : actor;
+    adrAnggota win  = (randInt(1, 100) <= odds) ? act : foe;
+    adrAnggota lose = (win == act) ? foe : act;
 
-    loser->alive = false;
-    winner->roundKills = winner->roundKills + 1;
-    cout << winner->agent->info.name << " memenangkan duel!" << endl;
+    lose->alive = false;
+    win->roundKills++;
+    cout << win->agent->info.name << " memenangkan duel!" << endl;
 
-    if (loser->hasSpike && !R.planted) {
-        loser->hasSpike = false;
-        R.spikePos = loser->pos;
-        cout << "  [SPIKE] Spike terjatuh di " << R.spikePos->info.name << "!" << endl;
+    if (lose->hasSpike && !rd.planted) {
+        lose->hasSpike = false;
+        rd.spikePos = lose->pos;
+        cout << "  [SPIKE] Spike terjatuh di " << rd.spikePos->info.name << "!" << endl;
     }
 }
 
-void cekAmbilSpike(Ronde &R, adrAnggota a, bool isAtk) {
-    if (isAtk && a->alive && !R.planted && R.spikePos != nullptr && a->pos == R.spikePos) {
-        a->hasSpike = true;
-        R.spikePos = nullptr;
-        cout << "  [SPIKE] " << a->agent->info.name << " mengambil kembali Spike!" << endl;
+// auto pickup dropped Spike kalau dilewati alive attacker
+void tryGrabSpike(Ronde &rd, adrAnggota m, bool atk) {
+    if (atk && m->alive && !rd.planted && rd.spikePos != nullptr && m->pos == rd.spikePos) {
+        m->hasSpike = true;
+        rd.spikePos = nullptr;
+        cout << "  [SPIKE] " << m->agent->info.name << " mengambil kembali Spike!" << endl;
     }
 }
 
-bool aksiBot(Ronde &R, Graph &G, adrAnggota bot, bool isAtk) {
-    if (isAtk) {
-        if (bot->hasSpike && bot->pos->info.type == SITE && !R.planted) {
-            R.planted = true;
+// AI bot turn logic: plant/defuse Spike atau move step-by-step pake Dijkstra
+bool botTurn(Ronde &rd, Graph &g, adrAnggota bot, bool atk) {
+    if (atk) {
+        if (bot->hasSpike && bot->pos->info.type == SITE && !rd.planted) {
+            rd.planted = true;
             bot->hasSpike = false;
-            R.spikePos = bot->pos;
-            R.spikeTimer = SPIKE_TIME;
+            rd.spikePos = bot->pos;
+            rd.spikeTimer = SPIKE_TIME;
             cout << "[BOT ATK] " << bot->agent->info.name << " menanam SPIKE di "
-                 << bot->pos->info.name << "! (Timer: " << R.spikeTimer << " giliran)" << endl;
+                 << bot->pos->info.name << "! (Timer: " << rd.spikeTimer << " giliran)" << endl;
             return false;
         }
-        adrVertex target = (!R.planted && R.spikePos != nullptr)
-                           ? R.spikePos
-                           : cariSiteTerdekat(G, bot->pos);
-        adrVertex nextV = langkahPertamaMenuju(G, bot->pos, target);
-        if (nextV != nullptr) {
-            insertFirstBantu(bot->steps, allocateBantu(bot->pos, 0));
-            bot->pos = nextV;
-            cout << "[BOT ATK] " << bot->agent->info.name << " bergerak ke " << nextV->info.name << "." << endl;
+        adrVertex goal = (!rd.planted && rd.spikePos != nullptr)
+                         ? rd.spikePos
+                         : nearestSite(g, bot->pos);
+        adrVertex nxt = stepToward(g, bot->pos, goal);
+        if (nxt != nullptr) {
+            insertFirstHelp(bot->steps, allocHelp(bot->pos, 0));
+            bot->pos = nxt;
+            cout << "[BOT ATK] " << bot->agent->info.name << " bergerak ke " << nxt->info.name << "." << endl;
         } else {
             cout << "[BOT ATK] " << bot->agent->info.name << " berjaga di " << bot->pos->info.name << "." << endl;
         }
     } else {
-        if (R.planted && bot->pos == R.spikePos) {
+        if (rd.planted && bot->pos == rd.spikePos) {
             cout << "[BOT DEF] " << bot->agent->info.name << " menjinakkan (DEFUSE) Spike di "
                  << bot->pos->info.name << "!" << endl;
             return true;
         }
-        adrVertex target = R.planted ? R.spikePos : cariSiteTerdekat(G, bot->pos);
-        if (!R.planted && bot->pos->info.type == SITE) {
+        adrVertex goal = rd.planted ? rd.spikePos : nearestSite(g, bot->pos);
+        if (!rd.planted && bot->pos->info.type == SITE) {
             cout << "[BOT DEF] " << bot->agent->info.name << " menjaga " << bot->pos->info.name << "." << endl;
         } else {
-            adrVertex nextV = langkahPertamaMenuju(G, bot->pos, target);
-            if (nextV != nullptr) {
-                insertFirstBantu(bot->steps, allocateBantu(bot->pos, 0));
-                bot->pos = nextV;
-                cout << "[BOT DEF] " << bot->agent->info.name << " rotasi ke " << nextV->info.name << "." << endl;
+            adrVertex nxt = stepToward(g, bot->pos, goal);
+            if (nxt != nullptr) {
+                insertFirstHelp(bot->steps, allocHelp(bot->pos, 0));
+                bot->pos = nxt;
+                cout << "[BOT DEF] " << bot->agent->info.name << " rotasi ke " << nxt->info.name << "." << endl;
             } else {
                 cout << "[BOT DEF] " << bot->agent->info.name << " bertahan di " << bot->pos->info.name << "." << endl;
             }
@@ -409,167 +385,156 @@ bool aksiBot(Ronde &R, Graph &G, adrAnggota bot, bool isAtk) {
     return false;
 }
 
-void tampilInfoTaktis(Graph &G, ListArea LAr, Ronde &R, adrAnggota a, ListTim *myTeam) {
+// free tactical HUD: posisi team per MLL area, Dijkstra recommendation, & step stack
+void showTacInfo(Graph &g, ListArea areas, Ronde &rd, adrAnggota m, ListTim *team) {
     cout << endl << "--- INFO TAKTIS (GRATIS) ---" << endl;
     cout << "[Status Tim per Area (MLL)]:" << endl;
-    adrArea A = LAr.first;
-    while (A != nullptr) {
-        cout << "  * " << A->name << ": ";
-        bool found = false;
-        adrAnggota m = myTeam->first;
-        while (m != nullptr) {
-            if (m->alive && m->pos->area == A) {
-                cout << m->agent->info.name << "(" << m->pos->info.name << ") ";
-                found = true;
+    for (adrArea a = areas.first; a != nullptr; a = a->next) {
+        cout << "  * " << a->name << ": ";
+        bool any = false;
+        for (adrAnggota cur = team->first; cur != nullptr; cur = cur->next) {
+            if (cur->alive && cur->pos->area == a) {
+                cout << cur->agent->info.name << "(" << cur->pos->info.name << ") ";
+                any = true;
             }
-            m = m->next;
         }
-        if (R.spikePos != nullptr && R.spikePos->area == A) {
-            cout << "[SPIKE di " << R.spikePos->info.name << "]";
-            found = true;
+        if (rd.spikePos != nullptr && rd.spikePos->area == a) {
+            cout << "[SPIKE di " << rd.spikePos->info.name << "]";
+            any = true;
         }
-        if (!found) cout << "-";
+        if (!any) cout << "-";
         cout << endl;
-        A = A->next;
     }
 
-    adrVertex target = (R.planted && R.spikePos != nullptr)
-                       ? R.spikePos
-                       : cariSiteTerdekat(G, a->pos);
-    if (target != nullptr) {
-        int w = dijkstra(G, a->pos, target);
-        cout << "[Rekomendasi Dijkstra ke " << target->info.name << " (" << w << "d)]: ";
-        ListBantu path = susunRute(target);
-        printRuteBantu(path);
-        clearBantu(path);
+    adrVertex goal = (rd.planted && rd.spikePos != nullptr)
+                     ? rd.spikePos
+                     : nearestSite(g, m->pos);
+    if (goal != nullptr) {
+        int sec = dijkstra(g, m->pos, goal);
+        cout << "[Rekomendasi Dijkstra ke " << goal->info.name << " (" << sec << "d)]: ";
+        ListBantu path = buildPath(goal);
+        printPath(path);
+        clearHelp(path);
     }
 
     cout << "[Riwayat Langkah Mundur (SLL)]: ";
-    if (isEmptyBantu(a->steps)) {
-        cout << "(belum melangkah)" << endl;
-    } else {
-        printRuteBantu(a->steps);
-    }
+    if (emptyHelp(m->steps)) cout << "(belum melangkah)" << endl;
+    else printPath(m->steps);
 }
 
-bool aksiPemain(Ronde &R, Graph &G, ListArea LAr, adrAnggota a, bool isAtk) {
+// handle interactive turn buat active member milik player (move, step back, plant/defuse, hold)
+bool playerTurn(Ronde &rd, Graph &g, ListArea areas, adrAnggota m, bool atk) {
     while (true) {
         cout << endl << "----------------------------------------------------" << endl;
-        cout << "GILIRAN #" << (R.turn + 1) << " | Spike: ";
-        if (R.planted) {
-            cout << "TERTANAM di " << R.spikePos->info.name << " (" << R.spikeTimer << " giliran lagi)";
-        } else if (R.spikePos != nullptr) {
-            cout << "JATUH di " << R.spikePos->info.name;
+        cout << "GILIRAN #" << (rd.turn + 1) << " | Spike: ";
+        if (rd.planted) {
+            cout << "TERTANAM di " << rd.spikePos->info.name << " (" << rd.spikeTimer << " giliran lagi)";
+        } else if (rd.spikePos != nullptr) {
+            cout << "JATUH di " << rd.spikePos->info.name;
         } else {
             cout << "Belum ditanam";
         }
-        cout << endl << "[" << (isAtk ? "ATTACKER" : "DEFENDER") << "] "
-             << a->agent->info.name << " (" << namaRoleAgent(a->agent->info.role) << ")"
-             << (a->hasSpike ? " [MEMBAWA SPIKE]" : "")
-             << " di " << a->pos->info.name
-             << " (Area: " << (a->pos->area != nullptr ? a->pos->area->name : "-") << ")" << endl;
+        cout << endl << "[" << (atk ? "ATTACKER" : "DEFENDER") << "] "
+             << m->agent->info.name << " (" << roleName(m->agent->info.role) << ")"
+             << (m->hasSpike ? " [MEMBAWA SPIKE]" : "")
+             << " di " << m->pos->info.name
+             << " (Area: " << (m->pos->area != nullptr ? m->pos->area->name : "-") << ")" << endl;
 
         cout << "Jalur keluar: ";
-        int idx = 1;
-        adrEdge e = a->pos->firstEdge;
-        while (e != nullptr) {
-            cout << "[" << idx << "] " << e->dest->info.name << " (" << e->time << "d)  ";
-            idx = idx + 1;
-            e = e->next;
+        int no = 1;
+        for (adrEdge e = m->pos->firstEdge; e != nullptr; e = e->next, no++) {
+            cout << "[" << no << "] " << e->dest->info.name << " (" << e->time << "d)  ";
         }
         cout << endl << "----------------------------------------------------" << endl;
         cout << "1. Bergerak ke tetangga     4. Info Taktis & Rute (Gratis)" << endl;
         cout << "2. Mundur 1 langkah (SLL)   5. Diam" << endl;
         cout << "3. Plant / Defuse Spike     0. Menyerah" << endl;
 
-        int choice = bacaInt("Pilih aksi (0-5): ", 0, 5);
-        if (choice == 4) {
-            tampilInfoTaktis(G, LAr, R, a, isAtk ? R.atk : R.def);
+        int act = getInt("Pilih aksi (0-5): ", 0, 5);
+        if (act == 4) {
+            showTacInfo(g, areas, rd, m, atk ? rd.atk : rd.def);
             continue;
         }
-        if (choice == 0) {
-            if (konfirmasi("Yakin ingin menyerah?")) {
-                R.gaveUp = true;
-                R.gaveUpSide = isAtk ? ATTACKER : DEFENDER;
+        if (act == 0) {
+            if (askYesNo("Yakin ingin menyerah?")) {
+                rd.gaveUp = true;
+                rd.gaveUpSide = atk ? ATTACKER : DEFENDER;
                 return false;
             }
             continue;
         }
-        if (choice == 5) {
-            cout << "  -> " << a->agent->info.name << " memilih berdiam." << endl;
+        if (act == 5) {
+            cout << "  -> " << m->agent->info.name << " memilih berdiam." << endl;
             return false;
         }
-        if (choice == 1) {
-            int deg = outDegree(a->pos);
+        if (act == 1) {
+            int deg = outDeg(m->pos);
             if (deg == 0) {
                 cout << "[!] Lokasi buntu, tidak ada jalur keluar." << endl;
                 continue;
             }
             cout << "Nomor jalur tujuan (1-" << deg << ")";
-            int edgeIdx = bacaInt(": ", 1, deg);
-            adrEdge edge = a->pos->firstEdge;
-            int k = 1;
-            while (k < edgeIdx) {
-                edge = edge->next;
-                k = k + 1;
-            }
-            insertFirstBantu(a->steps, allocateBantu(a->pos, 0));
-            a->pos = edge->dest;
-            cout << "  -> " << a->agent->info.name << " bergerak ke " << a->pos->info.name << "." << endl;
+            int pick = getInt(": ", 1, deg);
+            adrEdge e = m->pos->firstEdge;
+            for (int k = 1; k < pick; k++) e = e->next;
+            insertFirstHelp(m->steps, allocHelp(m->pos, 0));
+            m->pos = e->dest;
+            cout << "  -> " << m->agent->info.name << " bergerak ke " << m->pos->info.name << "." << endl;
             return false;
         }
-        if (choice == 2) {
-            if (isEmptyBantu(a->steps)) {
+        if (act == 2) {
+            if (emptyHelp(m->steps)) {
                 cout << "[!] Riwayat langkah kosong, belum bisa mundur." << endl;
                 continue;
             }
-            adrVertex prevLoc = a->steps.first->loc;
-            if (findEdge(a->pos, prevLoc) == nullptr) {
-                cout << "[!] Tidak ada jalur balik ke " << prevLoc->info.name << " (jalur satu arah!)." << endl;
+            adrVertex back = m->steps.first->loc;
+            if (findEdge(m->pos, back) == nullptr) {
+                cout << "[!] Tidak ada jalur balik ke " << back->info.name << " (jalur satu arah!)." << endl;
                 continue;
             }
-            adrBantu popNode = nullptr;
-            deleteFirstBantu(a->steps, popNode);
-            popNode = nullptr;
-            a->pos = prevLoc;
-            cout << "  -> " << a->agent->info.name << " mundur kembali ke " << a->pos->info.name << "." << endl;
+            adrBantu old = nullptr;
+            deleteFirstHelp(m->steps, old);
+            old = nullptr;
+            m->pos = back;
+            cout << "  -> " << m->agent->info.name << " mundur kembali ke " << m->pos->info.name << "." << endl;
             return false;
         }
-        if (choice == 3) {
-            if (isAtk) {
-                if (!a->hasSpike) {
+        if (act == 3) {
+            if (atk) {
+                if (!m->hasSpike) {
                     cout << "[!] Agent ini tidak membawa Spike." << endl;
                     continue;
                 }
-                if (a->pos->info.type != SITE) {
+                if (m->pos->info.type != SITE) {
                     cout << "[!] Plant Spike hanya bisa dilakukan di lokasi bertipe Site." << endl;
                     continue;
                 }
-                R.planted = true;
-                a->hasSpike = false;
-                R.spikePos = a->pos;
-                R.spikeTimer = SPIKE_TIME;
-                cout << "  -> [SPIKE PLANTED!] " << a->agent->info.name << " menanam Spike di "
-                     << a->pos->info.name << "! Timer: " << R.spikeTimer << " giliran." << endl;
+                rd.planted = true;
+                m->hasSpike = false;
+                rd.spikePos = m->pos;
+                rd.spikeTimer = SPIKE_TIME;
+                cout << "  -> [SPIKE PLANTED!] " << m->agent->info.name << " menanam Spike di "
+                     << m->pos->info.name << "! Timer: " << rd.spikeTimer << " giliran." << endl;
                 return false;
             } else {
-                if (!R.planted || a->pos != R.spikePos) {
+                if (!rd.planted || m->pos != rd.spikePos) {
                     cout << "[!] Defuse hanya bisa dilakukan di lokasi tempat Spike ditanam." << endl;
                     continue;
                 }
-                cout << "  -> [SPIKE DEFUSED!] " << a->agent->info.name << " berhasil menjinakkan Spike!" << endl;
+                cout << "  -> [SPIKE DEFUSED!] " << m->agent->info.name << " berhasil menjinakkan Spike!" << endl;
                 return true;
             }
         }
     }
 }
 
-void mulaiRonde(adrAkun player, ListAgent LP, ListArea LAr, Graph &G) {
-    if (player->team.size == 0) {
+// main loop buat 1 full round vs Bot + update account stats & match history
+void playRound(adrAkun user, ListAgent pool, ListArea areas, Graph &g) {
+    if (user->team.size == 0) {
         cout << "[!] Tim Saya masih kosong! Silakan susun tim dulu di menu Tim Saya." << endl;
         return;
     }
-    if (!validasiMap(G, false)) {
+    if (!checkMap(g, false)) {
         cout << "[!] Map belum siap/valid, hubungi Admin." << endl;
         return;
     }
@@ -577,166 +542,150 @@ void mulaiRonde(adrAkun player, ListAgent LP, ListArea LAr, Graph &G) {
     cout << endl << "=== PERSIAPAN RONDE VALORANT ===" << endl;
     cout << "1. Bermain sebagai Attacker (Tanam & kawal Spike)" << endl;
     cout << "2. Bermain sebagai Defender (Jaga Site & Defuse Spike)" << endl;
-    int sideChoice = bacaInt("Pilih sisi (1-2): ", 1, 2);
-    int playerSide = (sideChoice == 1) ? ATTACKER : DEFENDER;
+    int mySide = (getInt("Pilih sisi (1-2): ", 1, 2) == 1) ? ATTACKER : DEFENDER;
 
-    ListTim botTeam;
-    buatTimBot(botTeam, LP, player->team.size);
+    ListTim bots;
+    makeBotTeam(bots, pool, user->team.size);
 
-    Ronde R;
-    R.atk = (playerSide == ATTACKER) ? &player->team : &botTeam;
-    R.def = (playerSide == DEFENDER) ? &player->team : &botTeam;
-    R.lastAtk = nullptr;
-    R.lastDef = nullptr;
-    R.atkTurn = true;
-    R.turn = 0;
-    R.planted = false;
-    R.spikePos = nullptr;
-    R.spikeTimer = 0;
-    R.gaveUp = false;
-    R.gaveUpSide = -1;
+    Ronde rd;
+    rd.atk = (mySide == ATTACKER) ? &user->team : &bots;
+    rd.def = (mySide == DEFENDER) ? &user->team : &bots;
+    rd.lastAtk = nullptr;
+    rd.lastDef = nullptr;
+    rd.atkTurn = true;
+    rd.turn = 0;
+    rd.planted = false;
+    rd.spikePos = nullptr;
+    rd.spikeTimer = 0;
+    rd.gaveUp = false;
+    rd.gaveUpSide = -1;
 
-    siapkanTimRonde(*R.atk, findSpawn(G, SPAWN_ATK));
-    siapkanTimRonde(*R.def, findSpawn(G, SPAWN_DEF));
-    if (R.atk->first != nullptr) {
-        R.atk->first->hasSpike = true;
-    }
+    prepTeam(*rd.atk, findSpawn(g, SPAWN_ATK));
+    prepTeam(*rd.def, findSpawn(g, SPAWN_DEF));
+    if (rd.atk->first != nullptr) rd.atk->first->hasSpike = true;
 
     cout << endl << "Lawan (DLL Bot Sementara): ";
-    adrAnggota b = botTeam.first;
-    while (b != nullptr) {
+    for (adrAnggota b = bots.first; b != nullptr; b = b->next) {
         cout << b->agent->info.name << (b->next != nullptr ? ", " : "\n");
-        b = b->next;
     }
 
-    int winSide = -1;
-    string endReason = "";
+    int winner = -1;
+    string why = "";
 
     while (true) {
-        ListTim *curTeam = R.atkTurn ? R.atk : R.def;
-        adrAnggota &last = R.atkTurn ? R.lastAtk : R.lastDef;
-        adrAnggota curr = anggotaHidupBerikut(*curTeam, last);
+        ListTim *tm = rd.atkTurn ? rd.atk : rd.def;
+        adrAnggota &last = rd.atkTurn ? rd.lastAtk : rd.lastDef;
+        adrAnggota cur = nextAlive(*tm, last);
 
-        if (curr != nullptr) {
-            last = curr;
-            bool playerTurn = (R.atkTurn && playerSide == ATTACKER) ||
-                              (!R.atkTurn && playerSide == DEFENDER);
+        if (cur != nullptr) {
+            last = cur;
+            bool myTurn = (rd.atkTurn && mySide == ATTACKER) ||
+                          (!rd.atkTurn && mySide == DEFENDER);
 
-            bool defused = false;
-            if (playerTurn) {
-                defused = aksiPemain(R, G, LAr, curr, R.atkTurn);
-            } else {
-                defused = aksiBot(R, G, curr, R.atkTurn);
-            }
+            bool defused = myTurn ? playerTurn(rd, g, areas, cur, rd.atkTurn)
+                                  : botTurn(rd, g, cur, rd.atkTurn);
 
-            if (R.gaveUp) {
-                winSide = (R.gaveUpSide == ATTACKER) ? DEFENDER : ATTACKER;
-                endReason = "Menyerah";
+            if (rd.gaveUp) {
+                winner = (rd.gaveUpSide == ATTACKER) ? DEFENDER : ATTACKER;
+                why = "Menyerah";
                 break;
             }
             if (defused) {
-                winSide = DEFENDER;
-                endReason = "Spike di-defuse";
+                winner = DEFENDER;
+                why = "Spike di-defuse";
                 break;
             }
 
-            cekAmbilSpike(R, curr, R.atkTurn);
-            cekDuelOtomatis(R, curr, R.atkTurn);
+            tryGrabSpike(rd, cur, rd.atkTurn);
+            runDuel(rd, cur, rd.atkTurn);
         }
 
-        R.turn = R.turn + 1;
-        if (R.planted) {
-            R.spikeTimer = R.spikeTimer - 1;
-            if (R.spikeTimer <= 0) {
-                winSide = ATTACKER;
-                endReason = "Spike meledak";
+        rd.turn++;
+        if (rd.planted) {
+            rd.spikeTimer--;
+            if (rd.spikeTimer <= 0) {
+                winner = ATTACKER;
+                why = "Spike meledak";
                 break;
             }
         }
 
-        if (hitungHidup(*R.def) == 0) {
-            winSide = ATTACKER;
-            endReason = "Eliminasi Defender";
+        if (countAlive(*rd.def) == 0) {
+            winner = ATTACKER;
+            why = "Eliminasi Defender";
             break;
         }
-        if (hitungHidup(*R.atk) == 0 && !R.planted) {
-            winSide = DEFENDER;
-            endReason = "Eliminasi Attacker";
+        if (countAlive(*rd.atk) == 0 && !rd.planted) {
+            winner = DEFENDER;
+            why = "Eliminasi Attacker";
             break;
         }
-        if (!R.planted && R.turn >= MAX_TURN) {
-            winSide = DEFENDER;
-            endReason = "Waktu habis";
+        if (!rd.planted && rd.turn >= MAX_TURN) {
+            winner = DEFENDER;
+            why = "Waktu habis";
             break;
         }
 
-        R.atkTurn = !R.atkTurn;
+        rd.atkTurn = !rd.atkTurn;
     }
 
-    int totalKills = 0, totalDeaths = 0;
-    string mvpName = "-";
-    int mvpKills = -1;
+    int totK = 0, totD = 0, topK = -1;
+    string mvp = "-";
 
-    adrAnggota p = player->team.first;
-    while (p != nullptr) {
-        totalKills = totalKills + p->roundKills;
-        p->kills = p->kills + p->roundKills;
+    for (adrAnggota p = user->team.first; p != nullptr; p = p->next) {
+        totK += p->roundKills;
+        p->kills += p->roundKills;
         if (!p->alive) {
-            totalDeaths = totalDeaths + 1;
-            p->deaths = p->deaths + 1;
+            totD++;
+            p->deaths++;
         }
-        if (p->roundKills > mvpKills) {
-            mvpKills = p->roundKills;
-            mvpName = p->agent->info.name;
+        if (p->roundKills > topK) {
+            topK = p->roundKills;
+            mvp = p->agent->info.name;
         }
-        clearBantu(p->steps);
-        p = p->next;
+        clearHelp(p->steps);
     }
-    b = botTeam.first;
-    while (b != nullptr) {
-        if (b->roundKills > mvpKills) {
-            mvpKills = b->roundKills;
-            mvpName = b->agent->info.name + " (Bot)";
+    for (adrAnggota b = bots.first; b != nullptr; b = b->next) {
+        if (b->roundKills > topK) {
+            topK = b->roundKills;
+            mvp = b->agent->info.name + " (Bot)";
         }
-        b = b->next;
     }
 
-    bool playerWon = (winSide == playerSide);
-    player->info.played = player->info.played + 1;
-    if (playerWon) {
-        player->info.wins = player->info.wins + 1;
-    } else {
-        player->info.losses = player->info.losses + 1;
-    }
-    player->info.kills = player->info.kills + totalKills;
-    player->info.deaths = player->info.deaths + totalDeaths;
+    bool won = (winner == mySide);
+    user->info.played++;
+    if (won) user->info.wins++;
+    else user->info.losses++;
+    user->info.kills += totK;
+    user->info.deaths += totD;
 
-    Pertandingan match;
-    match.id = player->nextId;
-    player->nextId = player->nextId + 1;
-    match.side = playerSide;
-    match.win = playerWon;
-    match.reason = endReason;
-    match.turns = R.turn;
-    match.kills = totalKills;
-    match.deaths = totalDeaths;
-    match.mvp = mvpName;
-    insertLastRiwayat(player->history, allocateRiwayat(match));
+    Pertandingan rec;
+    rec.id = user->nextId++;
+    rec.side = mySide;
+    rec.win = won;
+    rec.reason = why;
+    rec.turns = rd.turn;
+    rec.kills = totK;
+    rec.deaths = totD;
+    rec.mvp = mvp;
+    insertLastHist(user->history, allocHist(rec));
 
     cout << endl << "============================================" << endl;
     cout << "              HASIL AKHIR RONDE             " << endl;
     cout << "============================================" << endl;
-    cout << "Status   : " << (playerWon ? "VICTORY (MENANG!)" : "DEFEAT (KALAH)") << endl;
-    cout << "Alasan   : " << endReason << " (" << R.turn << " giliran)" << endl;
-    cout << "K/D Tim  : " << totalKills << " Kills / " << totalDeaths << " Deaths" << endl;
-    cout << "MVP      : " << mvpName << endl;
+    cout << "Status   : " << (won ? "VICTORY (MENANG!)" : "DEFEAT (KALAH)") << endl;
+    cout << "Alasan   : " << why << " (" << rd.turn << " giliran)" << endl;
+    cout << "K/D Tim  : " << totK << " Kills / " << totD << " Deaths" << endl;
+    cout << "MVP      : " << mvp << endl;
     cout << "============================================" << endl;
 
-    clearTim(botTeam);
+    clearTeam(bots);
 }
 
-// 4. Console Menus (Admin & Player)
-void menuKelolaMap(Graph &G, ListArea &LAr) {
+// ================= CONSOLE MENUS =================
+
+// submenu Admin buat manage Graph locations, paths, & BFS map validation
+void mapMenu(Graph &g, ListArea &areas) {
     while (true) {
         cout << endl << "--- KELOLA MAP (GRAPH) ---" << endl;
         cout << "1. Tampilkan Map (Adjacency List)" << endl;
@@ -746,69 +695,70 @@ void menuKelolaMap(Graph &G, ListArea &LAr) {
         cout << "5. Hapus Jalur" << endl;
         cout << "6. Validasi Map (BFS)" << endl;
         cout << "0. Kembali" << endl;
-        int choice = bacaInt("Pilih (0-6): ", 0, 6);
-        if (choice == 0) break;
-        if (choice == 1) {
-            printGraph(G);
-        } else if (choice == 2) {
-            if (LAr.first == nullptr) {
+        int opt = getInt("Pilih (0-6): ", 0, 6);
+        if (opt == 0) break;
+        if (opt == 1) {
+            printGraph(g);
+        } else if (opt == 2) {
+            if (areas.first == nullptr) {
                 cout << "[!] Buat Area terlebih dahulu." << endl;
                 continue;
             }
-            string name = bacaBaris("Nama lokasi baru: ");
-            if (findVertex(G, name) != nullptr) {
+            string name = getInput("Nama lokasi baru: ");
+            if (findVertex(g, name) != nullptr) {
                 cout << "[!] Nama lokasi sudah ada." << endl;
                 continue;
             }
             cout << "Tipe: 0=Umum, 1=Spawn Attacker, 2=Spawn Defender, 3=Site" << endl;
-            int type = bacaInt("Pilih tipe (0-3): ", 0, 3);
-            printAreaLengkap(LAr);
-            string areaName = bacaBaris("Masukkan nama Area tujuan: ");
-            adrArea ar = findArea(LAr, areaName);
+            int type = getInt("Pilih tipe (0-3): ", 0, 3);
+            printAreas(areas);
+            string zName = getInput("Masukkan nama Area tujuan: ");
+            adrArea ar = findArea(areas, zName);
             if (ar == nullptr) {
                 cout << "[!] Area tidak ditemukan." << endl;
                 continue;
             }
-            adrVertex v = allocateVertex(name, type);
-            insertLastVertex(G, v);
-            tambahLokasiKeArea(ar, v);
+            adrVertex v = allocVertex(name, type);
+            insertLastVertex(g, v);
+            addLocToArea(ar, v);
             cout << "[OK] Lokasi ditambahkan ke Graph dan Area " << ar->name << "." << endl;
-        } else if (choice == 3) {
-            string name = bacaBaris("Nama lokasi yang dihapus: ");
-            adrVertex v = findVertex(G, name);
+        } else if (opt == 3) {
+            string name = getInput("Nama lokasi yang dihapus: ");
+            adrVertex v = findVertex(g, name);
             if (v == nullptr) {
                 cout << "[!] Lokasi tidak ditemukan." << endl;
                 continue;
             }
-            hapusLokasi(G, v);
+            removeLoc(g, v);
             cout << "[OK] Lokasi beserta jalur terkait berhasil dihapus." << endl;
-            if (!validasiMap(G, false)) {
+            if (!checkMap(g, false)) {
                 cout << "[PERINGATAN] Map saat ini menjadi tidak valid!" << endl;
             }
-        } else if (choice == 4) {
-            string src = bacaBaris("Lokasi asal: ");
-            string dst = bacaBaris("Lokasi tujuan: ");
-            int time = bacaInt("Waktu tempuh (detik, 1-99): ", 1, 99);
-            bool twoWay = konfirmasi("Jalur dua arah?");
-            if (tambahJalur(G, src, dst, time, twoWay)) {
+        } else if (opt == 4) {
+            string src = getInput("Lokasi asal: ");
+            string dst = getInput("Lokasi tujuan: ");
+            int t = getInt("Waktu tempuh (detik, 1-99): ", 1, 99);
+            bool both = askYesNo("Jalur dua arah?");
+            if (addPath(g, src, dst, t, both)) {
                 cout << "[OK] Jalur berhasil ditambahkan." << endl;
             }
-        } else if (choice == 5) {
-            string src = bacaBaris("Lokasi asal: ");
-            string dst = bacaBaris("Lokasi tujuan: ");
-            bool twoWay = konfirmasi("Hapus arah sebaliknya juga?");
-            if (hapusJalur(G, src, dst, twoWay)) {
+        } else if (opt == 5) {
+            string src = getInput("Lokasi asal: ");
+            string dst = getInput("Lokasi tujuan: ");
+            bool both = askYesNo("Hapus arah sebaliknya juga?");
+            if (removePath(g, src, dst, both)) {
                 cout << "[OK] Jalur berhasil dihapus." << endl;
             } else {
                 cout << "[!] Jalur tidak ditemukan." << endl;
             }
-        } else if (choice == 6) {
-            validasiMap(G, true);
+        } else if (opt == 6) {
+            checkMap(g, true);
         }
     }
 }
 
-void menuKelolaArea(ListArea &LAr, Graph &G) {
+// submenu Admin buat manage MLL areas & move location antar area
+void areaMenu(ListArea &areas, Graph &g) {
     while (true) {
         cout << endl << "--- KELOLA AREA (MLL 1-ke-N) ---" << endl;
         cout << "1. Tampilkan Semua Area & Lokasinya" << endl;
@@ -817,55 +767,53 @@ void menuKelolaArea(ListArea &LAr, Graph &G) {
         cout << "4. Pindahkan Lokasi ke Area Lain" << endl;
         cout << "5. Cari Area dari Nama Lokasi (O(1))" << endl;
         cout << "0. Kembali" << endl;
-        int choice = bacaInt("Pilih (0-5): ", 0, 5);
-        if (choice == 0) break;
-        if (choice == 1) {
-            printAreaLengkap(LAr);
-        } else if (choice == 2) {
-            string name = bacaBaris("Nama area baru: ");
-            if (findArea(LAr, name) != nullptr) {
+        int opt = getInt("Pilih (0-5): ", 0, 5);
+        if (opt == 0) break;
+        if (opt == 1) {
+            printAreas(areas);
+        } else if (opt == 2) {
+            string name = getInput("Nama area baru: ");
+            if (findArea(areas, name) != nullptr) {
                 cout << "[!] Area sudah ada." << endl;
             } else {
-                insertLastArea(LAr, allocateArea(name));
+                insertLastArea(areas, allocArea(name));
                 cout << "[OK] Area ditambahkan." << endl;
             }
-        } else if (choice == 3) {
-            string name = bacaBaris("Nama area yang dihapus: ");
-            adrArea A = findArea(LAr, name);
-            if (A == nullptr) {
+        } else if (opt == 3) {
+            string name = getInput("Nama area yang dihapus: ");
+            adrArea a = findArea(areas, name);
+            if (a == nullptr) {
                 cout << "[!] Area tidak ditemukan." << endl;
-            } else if (hapusAreaKosong(LAr, A)) {
+            } else if (removeEmptyArea(areas, a)) {
                 cout << "[OK] Area dihapus." << endl;
             }
-        } else if (choice == 4) {
-            string locName = bacaBaris("Nama lokasi yang dipindah: ");
-            adrVertex v = findVertex(G, locName);
+        } else if (opt == 4) {
+            string loc = getInput("Nama lokasi yang dipindah: ");
+            adrVertex v = findVertex(g, loc);
             if (v == nullptr) {
                 cout << "[!] Lokasi tidak ditemukan." << endl;
                 continue;
             }
-            string dstArea = bacaBaris("Nama area tujuan: ");
-            adrArea A = findArea(LAr, dstArea);
-            if (A == nullptr) {
+            string to = getInput("Nama area tujuan: ");
+            adrArea a = findArea(areas, to);
+            if (a == nullptr) {
                 cout << "[!] Area tujuan tidak ditemukan." << endl;
                 continue;
             }
-            if (pindahLokasiArea(v, A)) {
-                cout << "[OK] Lokasi dipindahkan ke " << A->name << "." << endl;
+            if (moveLocArea(v, a)) {
+                cout << "[OK] Lokasi dipindahkan ke " << a->name << "." << endl;
             }
-        } else if (choice == 5) {
-            string locName = bacaBaris("Nama lokasi: ");
-            adrArea A = cariAreaDariLokasi(G, locName);
-            if (A == nullptr) {
-                cout << "[!] Lokasi tidak ditemukan." << endl;
-            } else {
-                cout << "  -> Lokasi berada di Area: " << A->name << endl;
-            }
+        } else if (opt == 5) {
+            string loc = getInput("Nama lokasi: ");
+            adrArea a = getLocArea(g, loc);
+            if (a == nullptr) cout << "[!] Lokasi tidak ditemukan." << endl;
+            else cout << "  -> Lokasi berada di Area: " << a->name << endl;
         }
     }
 }
 
-void menuKelolaAgent(ListAgent &LP, ListAkun &LA) {
+// submenu Admin buat manage Agent Pool DLL & bubble sort by name
+void agentMenu(ListAgent &pool, ListAkun &accs) {
     while (true) {
         cout << endl << "--- KELOLA AGENT POOL (DLL) ---" << endl;
         cout << "1. Tampilkan Agent Maju & Mundur" << endl;
@@ -873,59 +821,60 @@ void menuKelolaAgent(ListAgent &LP, ListAkun &LA) {
         cout << "3. Hapus Agent" << endl;
         cout << "4. Urutkan Agent berdasarkan Nama (Bubble Sort Node)" << endl;
         cout << "0. Kembali" << endl;
-        int choice = bacaInt("Pilih (0-4): ", 0, 4);
-        if (choice == 0) break;
-        if (choice == 1) {
-            printAgentMaju(LP);
-            printAgentMundur(LP);
-        } else if (choice == 2) {
-            string name = bacaBaris("Nama agent baru: ");
-            if (findAgent(LP, name) != nullptr) {
+        int opt = getInt("Pilih (0-4): ", 0, 4);
+        if (opt == 0) break;
+        if (opt == 1) {
+            printAgentFwd(pool);
+            printAgentBwd(pool);
+        } else if (opt == 2) {
+            string name = getInput("Nama agent baru: ");
+            if (findAgent(pool, name) != nullptr) {
                 cout << "[!] Agent sudah ada." << endl;
                 continue;
             }
             cout << "Role: 0=Duelist, 1=Controller, 2=Initiator, 3=Sentinel" << endl;
-            int role = bacaInt("Pilih role (0-3): ", 0, 3);
+            int role = getInt("Pilih role (0-3): ", 0, 3);
             cout << "Posisi sisip: 1=Depan (First), 2=Belakang (Last), 3=Setelah Agent tertentu" << endl;
-            int pos = bacaInt("Pilih posisi (1-3): ", 1, 3);
+            int pos = getInt("Pilih posisi (1-3): ", 1, 3);
             if (pos == 1) {
-                insertFirstAgent(LP, allocateAgent(name, role));
+                insertFirstAgent(pool, allocAgent(name, role));
             } else if (pos == 2) {
-                insertLastAgent(LP, allocateAgent(name, role));
+                insertLastAgent(pool, allocAgent(name, role));
             } else {
-                string afterName = bacaBaris("Sisipkan setelah agent: ");
-                adrAgent prec = findAgent(LP, afterName);
-                if (prec == nullptr) {
+                string ref = getInput("Sisipkan setelah agent: ");
+                adrAgent pre = findAgent(pool, ref);
+                if (pre == nullptr) {
                     cout << "[!] Agent patokan tidak ditemukan." << endl;
                     continue;
                 }
-                insertAfterAgent(LP, prec, allocateAgent(name, role));
+                insertAfterAgent(pool, pre, allocAgent(name, role));
             }
             cout << "[OK] Agent ditambahkan." << endl;
-        } else if (choice == 3) {
-            string name = bacaBaris("Nama agent yang dihapus: ");
-            adrAgent ag = findAgent(LP, name);
+        } else if (opt == 3) {
+            string name = getInput("Nama agent yang dihapus: ");
+            adrAgent ag = findAgent(pool, name);
             if (ag == nullptr) {
                 cout << "[!] Agent tidak ditemukan." << endl;
                 continue;
             }
-            int usedBy = hitungPemakaiAgent(LA, ag);
-            if (usedBy > 0) {
-                cout << "[INFO] " << ag->info.name << " dipakai di " << usedBy << " tim." << endl;
-                if (!konfirmasi("Tetap hapus dari semua tim dan pool?")) continue;
+            int used = countUsersOf(accs, ag);
+            if (used > 0) {
+                cout << "[INFO] " << ag->info.name << " dipakai di " << used << " tim." << endl;
+                if (!askYesNo("Tetap hapus dari semua tim dan pool?")) continue;
             }
-            hapusAgentAman(LP, LA, ag);
+            dropAgent(pool, accs, ag);
             cout << "[OK] Agent berhasil dihapus dengan aman." << endl;
-        } else if (choice == 4) {
-            bool asc = (bacaInt("Urutan (1=Menaik A-Z, 2=Menurun Z-A): ", 1, 2) == 1);
-            bubbleSortAgent(LP, asc);
+        } else if (opt == 4) {
+            bool asc = (getInt("Urutan (1=Menaik A-Z, 2=Menurun Z-A): ", 1, 2) == 1);
+            sortAgent(pool, asc);
             cout << "[OK] Agent pool berhasil diurutkan." << endl;
-            printAgentMaju(LP);
+            printAgentFwd(pool);
         }
     }
 }
 
-void menuKelolaAkun(ListAkun &LA, adrAkun curr) {
+// submenu Admin buat list, add new Admin, delete, & inspect Account SLL
+void accMenu(ListAkun &accs, adrAkun cur) {
     while (true) {
         cout << endl << "--- KELOLA AKUN (SLL) ---" << endl;
         cout << "1. Tampilkan Semua Akun" << endl;
@@ -933,28 +882,28 @@ void menuKelolaAkun(ListAkun &LA, adrAkun curr) {
         cout << "3. Hapus Akun" << endl;
         cout << "4. Cari Detail Akun" << endl;
         cout << "0. Kembali" << endl;
-        int choice = bacaInt("Pilih (0-4): ", 0, 4);
-        if (choice == 0) break;
-        if (choice == 1) {
-            printAkun(LA);
-        } else if (choice == 2) {
-            string u = bacaBaris("Username Admin baru: ");
-            if (!validasiUsernameBaru(LA, u)) continue;
-            string p = bacaBaris("Password (min 6 karakter): ");
-            if (panjangString(p) < 6) {
+        int opt = getInt("Pilih (0-4): ", 0, 4);
+        if (opt == 0) break;
+        if (opt == 1) {
+            printAcc(accs);
+        } else if (opt == 2) {
+            string u = getInput("Username Admin baru: ");
+            if (!validNewUser(accs, u)) continue;
+            string pw = getInput("Password (min 6 karakter): ");
+            if (lenStr(pw) < 6) {
                 cout << "[!] Password minimal 6 karakter." << endl;
                 continue;
             }
-            insertLastAkun(LA, allocateAkun(u, p, ADMIN));
+            insertLastAcc(accs, allocAcc(u, pw, ADMIN));
             cout << "[OK] Akun Admin berhasil ditambahkan." << endl;
-        } else if (choice == 3) {
-            string u = bacaBaris("Username yang dihapus: ");
-            if (hapusAkun(LA, findAkun(LA, u), curr)) {
+        } else if (opt == 3) {
+            string u = getInput("Username yang dihapus: ");
+            if (removeAcc(accs, findAcc(accs, u), cur)) {
                 cout << "[OK] Akun berhasil dihapus." << endl;
             }
-        } else if (choice == 4) {
-            string u = bacaBaris("Username yang dicari: ");
-            adrAkun q = findAkun(LA, u);
+        } else if (opt == 4) {
+            string u = getInput("Username yang dicari: ");
+            adrAkun q = findAcc(accs, u);
             if (q == nullptr) {
                 cout << "[!] Akun tidak ditemukan." << endl;
             } else {
@@ -962,200 +911,198 @@ void menuKelolaAkun(ListAkun &LA, adrAkun curr) {
                      << (q->info.role == ADMIN ? "Admin" : "Pemain") << ")" << endl;
                 cout << "Statistik: Main " << q->info.played << ", Menang " << q->info.wins
                      << ", Kalah " << q->info.losses << endl;
-                printTimMaju(q->team);
+                printTeamFwd(q->team);
             }
         }
     }
 }
 
-void menuNavigasi(Graph &G) {
+// submenu Player buat cek fastest route (Dijkstra) & fewest hops (BFS)
+void navMenu(Graph &g) {
     while (true) {
         cout << endl << "--- NAVIGASI & RUTE MAP (GRAPH + SLL BANTU) ---" << endl;
         cout << "1. Rute Tercepat (Dijkstra)" << endl;
         cout << "2. Rute Langkah Tersedikit (BFS)" << endl;
         cout << "3. Tampilkan Daftar Lokasi Map" << endl;
         cout << "0. Kembali" << endl;
-        int choice = bacaInt("Pilih (0-3): ", 0, 3);
-        if (choice == 0) break;
-        if (choice == 3) {
-            printGraph(G);
+        int opt = getInt("Pilih (0-3): ", 0, 3);
+        if (opt == 0) break;
+        if (opt == 3) {
+            printGraph(g);
             continue;
         }
 
-        string srcName = bacaBaris("Lokasi asal: ");
-        string dstName = bacaBaris("Lokasi tujuan: ");
-        adrVertex u = findVertex(G, srcName);
-        adrVertex v = findVertex(G, dstName);
+        string from = getInput("Lokasi asal: ");
+        string to   = getInput("Lokasi tujuan: ");
+        adrVertex u = findVertex(g, from);
+        adrVertex v = findVertex(g, to);
         if (u == nullptr || v == nullptr) {
             cout << "[!] Lokasi asal atau tujuan tidak ditemukan." << endl;
             continue;
         }
-        if (choice == 1) {
-            int total = dijkstra(G, u, v);
-            if (total >= INF) {
+        if (opt == 1) {
+            int sec = dijkstra(g, u, v);
+            if (sec >= INF) {
                 cout << "[!] Tidak ada rute dari " << u->info.name << " ke " << v->info.name << "." << endl;
             } else {
-                ListBantu path = susunRute(v);
-                cout << "Rute Tercepat (" << total << " detik): ";
-                printRuteBantu(path);
-                clearBantu(path);
+                ListBantu path = buildPath(v);
+                cout << "Rute Tercepat (" << sec << " detik): ";
+                printPath(path);
+                clearHelp(path);
             }
-        } else if (choice == 2) {
-            int steps = 0;
-            if (!bfsRute(G, u, v, steps)) {
+        } else if (opt == 2) {
+            int st = 0;
+            if (!bfsPath(g, u, v, st)) {
                 cout << "[!] Tidak ada rute." << endl;
             } else {
-                ListBantu path = susunRute(v);
-                cout << "Rute BFS (" << steps << " langkah): ";
-                printRuteBantu(path);
-                clearBantu(path);
+                ListBantu path = buildPath(v);
+                cout << "Rute BFS (" << st << " langkah): ";
+                printPath(path);
+                clearHelp(path);
             }
         }
     }
 }
 
-void menuTimSaya(adrAkun player, ListAgent LP) {
+// submenu Player buat manage team roster (add, remove, swap pointer, & insertion sort)
+void teamMenu(adrAkun user, ListAgent pool) {
     while (true) {
-        cout << endl << "--- TIM SAYA (" << player->team.size << "/" << MAX_TEAM << " AGENT - DLL) ---" << endl;
+        cout << endl << "--- TIM SAYA (" << user->team.size << "/" << MAX_TEAM << " AGENT - DLL) ---" << endl;
         cout << "1. Tampilkan Tim (Maju & Mundur)" << endl;
         cout << "2. Tambah Anggota dari Agent Pool" << endl;
         cout << "3. Hapus Anggota" << endl;
         cout << "4. Tukar Urutan Dua Anggota (Sambung Pointer)" << endl;
         cout << "5. Urutkan Tim (Insertion Sort Pointer)" << endl;
         cout << "0. Kembali" << endl;
-        int choice = bacaInt("Pilih (0-5): ", 0, 5);
-        if (choice == 0) break;
-        if (choice == 1) {
-            printTimMaju(player->team);
-            printTimMundur(player->team);
-        } else if (choice == 2) {
-            if (player->team.size >= MAX_TEAM) {
+        int opt = getInt("Pilih (0-5): ", 0, 5);
+        if (opt == 0) break;
+        if (opt == 1) {
+            printTeamFwd(user->team);
+            printTeamBwd(user->team);
+        } else if (opt == 2) {
+            if (user->team.size >= MAX_TEAM) {
                 cout << "[!] Tim sudah penuh (maks 5)." << endl;
                 continue;
             }
-            printAgentMaju(LP);
-            string name = bacaBaris("Nama agent yang dipilih: ");
-            adrAgent ag = findAgent(LP, name);
+            printAgentFwd(pool);
+            string name = getInput("Nama agent yang dipilih: ");
+            adrAgent ag = findAgent(pool, name);
             if (ag == nullptr) {
                 cout << "[!] Agent tidak ada di pool." << endl;
                 continue;
             }
-            if (findAnggota(player->team, ag->info.name) != nullptr) {
+            if (findMember(user->team, ag->info.name) != nullptr) {
                 cout << "[!] Agent tersebut sudah ada di Tim Saya." << endl;
                 continue;
             }
-            insertLastAnggota(player->team, allocateAnggota(ag));
+            insertLastMember(user->team, allocMember(ag));
             cout << "[OK] " << ag->info.name << " masuk ke Tim Saya." << endl;
-        } else if (choice == 3) {
-            string name = bacaBaris("Nama agent yang dihapus dari tim: ");
-            adrAnggota m = findAnggota(player->team, name);
+        } else if (opt == 3) {
+            string name = getInput("Nama agent yang dihapus dari tim: ");
+            adrAnggota m = findMember(user->team, name);
             if (m == nullptr) {
                 cout << "[!] Agent tidak ada di tim." << endl;
             } else {
-                adrAnggota del = nullptr;
-                if (m == player->team.first) {
-                    deleteFirstAnggota(player->team, del);
-                } else if (m == player->team.last) {
-                    deleteLastAnggota(player->team, del);
-                } else {
-                    deleteAfterAnggota(player->team, m->prev, del);
-                }
-                if (del != nullptr) {
-                    clearBantu(del->steps);
-                    del->agent = nullptr;
-                    del = nullptr;
+                adrAnggota out = nullptr;
+                if (m == user->team.first) deleteFirstMember(user->team, out);
+                else if (m == user->team.last) deleteLastMember(user->team, out);
+                else deleteAfterMember(user->team, m->prev, out);
+                if (out != nullptr) {
+                    clearHelp(out->steps);
+                    out->agent = nullptr;
+                    out = nullptr;
                 }
                 cout << "[OK] Anggota dihapus dari tim." << endl;
             }
-        } else if (choice == 4) {
-            printTimMaju(player->team);
-            string n1 = bacaBaris("Nama anggota pertama: ");
-            string n2 = bacaBaris("Nama anggota kedua: ");
-            adrAnggota a = findAnggota(player->team, n1);
-            adrAnggota b = findAnggota(player->team, n2);
+        } else if (opt == 4) {
+            printTeamFwd(user->team);
+            string n1 = getInput("Nama anggota pertama: ");
+            string n2 = getInput("Nama anggota kedua: ");
+            adrAnggota a = findMember(user->team, n1);
+            adrAnggota b = findMember(user->team, n2);
             if (a == nullptr || b == nullptr || a == b) {
                 cout << "[!] Pilihan anggota tidak valid." << endl;
             } else {
-                tukarAnggota(player->team, a, b);
+                swapMember(user->team, a, b);
                 cout << "[OK] Urutan berhasil ditukar." << endl;
-                printTimMaju(player->team);
+                printTeamFwd(user->team);
             }
-        } else if (choice == 5) {
-            bool byKills = (bacaInt("Kunci urut (1=Nama, 2=Kills): ", 1, 2) == 2);
-            bool asc     = (bacaInt("Arah urut (1=Menaik, 2=Menurun): ", 1, 2) == 1);
-            insertionSortTim(player->team, byKills, asc);
+        } else if (opt == 5) {
+            bool byKill = (getInt("Kunci urut (1=Nama, 2=Kills): ", 1, 2) == 2);
+            bool asc    = (getInt("Arah urut (1=Menaik, 2=Menurun): ", 1, 2) == 1);
+            sortTeam(user->team, byKill, asc);
             cout << "[OK] Tim berhasil diurutkan." << endl;
-            printTimMaju(player->team);
+            printTeamFwd(user->team);
         }
     }
 }
 
-void dashboardAdmin(ListAkun &LA, adrAkun curr, ListAgent &LP, ListArea &LAr, Graph &G) {
+// dashboard utama buat user dengan role ADMIN
+void adminMenu(ListAkun &accs, adrAkun cur, ListAgent &pool, ListArea &areas, Graph &g) {
     while (true) {
         cout << endl << "============================================" << endl;
-        cout << " DASHBOARD ADMIN [" << curr->info.username << "]" << endl;
+        cout << " DASHBOARD ADMIN [" << cur->info.username << "]" << endl;
         cout << "============================================" << endl;
         cout << "1. Kelola Map (Graph)" << endl;
         cout << "2. Kelola Area (MLL)" << endl;
         cout << "3. Kelola Agent Pool (DLL)" << endl;
         cout << "4. Kelola Akun (SLL)" << endl;
         cout << "0. Logout" << endl;
-        int choice = bacaInt("Pilih menu (0-4): ", 0, 4);
-        if (choice == 0) break;
-        if (choice == 1) menuKelolaMap(G, LAr);
-        else if (choice == 2) menuKelolaArea(LAr, G);
-        else if (choice == 3) menuKelolaAgent(LP, LA);
-        else if (choice == 4) menuKelolaAkun(LA, curr);
+        int opt = getInt("Pilih menu (0-4): ", 0, 4);
+        if (opt == 0) break;
+        if (opt == 1) mapMenu(g, areas);
+        else if (opt == 2) areaMenu(areas, g);
+        else if (opt == 3) agentMenu(pool, accs);
+        else if (opt == 4) accMenu(accs, cur);
     }
 }
 
-void dashboardPemain(ListAkun &LA, adrAkun curr, ListAgent &LP, ListArea &LAr, Graph &G) {
+// dashboard utama buat user dengan role PLAYER
+void playerMenu(ListAkun &accs, adrAkun cur, ListAgent &pool, ListArea &areas, Graph &g) {
     while (true) {
-        int wr = (curr->info.played > 0) ? (curr->info.wins * 100 / curr->info.played) : 0;
+        int wr = (cur->info.played > 0) ? (cur->info.wins * 100 / cur->info.played) : 0;
         cout << endl << "============================================" << endl;
-        cout << " DASHBOARD PEMAIN [" << curr->info.username << "]" << endl;
-        cout << " Main: " << curr->info.played << " | Menang: " << curr->info.wins
-             << " | Kalah: " << curr->info.losses << " | WR: " << wr << "%" << endl;
+        cout << " DASHBOARD PEMAIN [" << cur->info.username << "]" << endl;
+        cout << " Main: " << cur->info.played << " | Menang: " << cur->info.wins
+             << " | Kalah: " << cur->info.losses << " | WR: " << wr << "%" << endl;
         cout << "============================================" << endl;
-        if (curr->team.size == 0) {
+        if (cur->team.size == 0) {
             cout << " [INFO] Tim kamu masih kosong. Susun tim di menu 3!" << endl;
         }
         cout << "1. Lihat Map & Pembagian Area (Graph + MLL)" << endl;
         cout << "2. Navigasi & Rute Tercepat (Dijkstra & BFS)" << endl;
-        cout << "3. Tim Saya (" << curr->team.size << "/" << MAX_TEAM << " agent - DLL)" << endl;
+        cout << "3. Tim Saya (" << cur->team.size << "/" << MAX_TEAM << " agent - DLL)" << endl;
         cout << "4. Main Simulasi Ronde (vs Bot)" << endl;
         cout << "5. Riwayat Pertandingan (DLL)" << endl;
         cout << "6. Leaderboard Pemain (SLL)" << endl;
         cout << "0. Logout" << endl;
-        int choice = bacaInt("Pilih menu (0-6): ", 0, 6);
-        if (choice == 0) break;
-        if (choice == 1) {
-            printGraph(G);
+        int opt = getInt("Pilih menu (0-6): ", 0, 6);
+        if (opt == 0) break;
+        if (opt == 1) {
+            printGraph(g);
             cout << endl;
-            printAreaLengkap(LAr);
-        } else if (choice == 2) {
-            menuNavigasi(G);
-        } else if (choice == 3) {
-            menuTimSaya(curr, LP);
-        } else if (choice == 4) {
-            mulaiRonde(curr, LP, LAr, G);
-        } else if (choice == 5) {
-            printRiwayatTerbaru(curr->history);
-            if (curr->history.first != nullptr && konfirmasi("Ingin menghapus salah satu nomor riwayat?")) {
-                int id = bacaInt("Nomor pertandingan yang dihapus: ", 1, 9999);
-                if (hapusRiwayatNomor(curr->history, id)) {
-                    cout << "[OK] Riwayat dihapus." << endl;
-                } else {
-                    cout << "[!] Nomor tidak ditemukan." << endl;
-                }
+            printAreas(areas);
+        } else if (opt == 2) {
+            navMenu(g);
+        } else if (opt == 3) {
+            teamMenu(cur, pool);
+        } else if (opt == 4) {
+            playRound(cur, pool, areas, g);
+        } else if (opt == 5) {
+            printHist(cur->history);
+            if (cur->history.first != nullptr && askYesNo("Ingin menghapus salah satu nomor riwayat?")) {
+                int id = getInt("Nomor pertandingan yang dihapus: ", 1, 9999);
+                if (removeHistId(cur->history, id)) cout << "[OK] Riwayat dihapus." << endl;
+                else cout << "[!] Nomor tidak ditemukan." << endl;
             }
-        } else if (choice == 6) {
-            tampilLeaderboard(LA, curr);
+        } else if (opt == 6) {
+            showBoard(accs, cur);
         }
     }
 }
 
-void jalankanMenuUtama(ListAkun &LA, ListAgent &LP, ListArea &LAr, Graph &G) {
+// entry menu aplikasi: handle login (max 3x attempt), player registration, & exit cleanup
+void mainMenu(ListAkun &accs, ListAgent &pool, ListArea &areas, Graph &g) {
     while (true) {
         cout << endl << "============================================" << endl;
         cout << "     VALORANT : MAP & SITE NAVIGATION       " << endl;
@@ -1164,49 +1111,44 @@ void jalankanMenuUtama(ListAkun &LA, ListAgent &LP, ListArea &LAr, Graph &G) {
         cout << "2. Registrasi Pemain" << endl;
         cout << "0. Keluar" << endl;
         cout << "--------------------------------------------" << endl;
-        int choice = bacaInt("Pilih menu (0-2): ", 0, 2);
-        if (choice == 0 || cin.eof()) {
-            hapusSemuaData(LA, LP, LAr, G);
+        int opt = getInt("Pilih menu (0-2): ", 0, 2);
+        if (opt == 0 || cin.eof()) {
+            wipeAll(accs, pool, areas, g);
             cout << "Seluruh struktur data dikosongkan. Sampai jumpa!" << endl;
             break;
         }
-        if (choice == 1) {
-            adrAkun loggedIn = nullptr;
-            int tries = 1;
-            while (tries <= 3) {
-                cout << endl << "--- LOGIN (Percobaan " << tries << "/3) ---" << endl;
-                string u = bacaBaris("Username: ");
-                string p = bacaBaris("Password: ");
-                loggedIn = autentikasi(LA, u, p);
-                if (loggedIn != nullptr) break;
+        if (opt == 1) {
+            adrAkun user = nullptr;
+            for (int t = 1; t <= 3; t++) {
+                cout << endl << "--- LOGIN (Percobaan " << t << "/3) ---" << endl;
+                string u  = getInput("Username: ");
+                string pw = getInput("Password: ");
+                user = loginAcc(accs, u, pw);
+                if (user != nullptr) break;
                 cout << "[!] Username atau password salah." << endl;
-                tries = tries + 1;
             }
-            if (loggedIn == nullptr) {
+            if (user == nullptr) {
                 cout << "[!] Gagal login 3 kali. Kembali ke Menu Awal." << endl;
             } else {
-                cout << "Selamat datang, " << loggedIn->info.username << "!" << endl;
-                if (loggedIn->info.role == ADMIN) {
-                    dashboardAdmin(LA, loggedIn, LP, LAr, G);
-                } else {
-                    dashboardPemain(LA, loggedIn, LP, LAr, G);
-                }
+                cout << "Selamat datang, " << user->info.username << "!" << endl;
+                if (user->info.role == ADMIN) adminMenu(accs, user, pool, areas, g);
+                else playerMenu(accs, user, pool, areas, g);
             }
-        } else if (choice == 2) {
+        } else if (opt == 2) {
             cout << endl << "--- REGISTRASI PEMAIN BARU ---" << endl;
-            string u = bacaBaris("Username (3-15 alfanumerik): ");
-            if (!validasiUsernameBaru(LA, u)) continue;
-            string p1 = bacaBaris("Password (min 6 karakter): ");
-            if (panjangString(p1) < 6) {
+            string u = getInput("Username (3-15 alfanumerik): ");
+            if (!validNewUser(accs, u)) continue;
+            string p1 = getInput("Password (min 6 karakter): ");
+            if (lenStr(p1) < 6) {
                 cout << "[!] Password minimal 6 karakter." << endl;
                 continue;
             }
-            string p2 = bacaBaris("Konfirmasi Password: ");
+            string p2 = getInput("Konfirmasi Password: ");
             if (p1 != p2) {
                 cout << "[!] Konfirmasi password tidak cocok." << endl;
                 continue;
             }
-            insertLastAkun(LA, allocateAkun(u, p1, PLAYER));
+            insertLastAcc(accs, allocAcc(u, p1, PLAYER));
             cout << "[OK] Registrasi berhasil! Silakan login." << endl;
         }
     }
